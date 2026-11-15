@@ -1,0 +1,210 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "DM Serif Display", serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-width: 320px;
+    background: #fbf7f2;
+    font-family: "DM Sans", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: #8f2e1b;
+    color: white;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: "DM Serif Display", serif;
+  }
+
+  .eyebrow {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+
+  .field-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    color: #4d332b;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .field-input {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid rgb(143 46 27 / 0.25);
+    background: transparent;
+    padding: 0.35rem 0 0.8rem;
+    color: #2f1c17;
+    font-size: 0.9rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    outline: none;
+    text-transform: none;
+    transition: border-color 180ms ease;
+  }
+
+  .field-input::placeholder {
+    color: #a58f87;
+  }
+
+  .field-input:focus {
+    border-color: #8f2e1b;
+  }
+
+  .primary-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0.6rem;
+    background: #963b28;
+    padding: 0.7rem 1rem;
+    color: white;
+    font-size: 0.78rem;
+    font-weight: 700;
+    transition:
+      background 180ms ease,
+      transform 180ms ease;
+  }
+
+  .primary-button:hover {
+    background: #7e2f20;
+  }
+
+  .primary-button:focus-visible,
+  .secondary-button:focus-visible,
+  .icon-button:focus-visible {
+    outline: 2px solid #963b28;
+    outline-offset: 3px;
+  }
+
+  .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border: 1px solid #dfd2cc;
+    border-radius: 0.6rem;
+    background: white;
+    padding: 0.65rem 1rem;
+    color: #67514a;
+    font-size: 0.78rem;
+    font-weight: 700;
+    transition: background 180ms ease;
+  }
+
+  .secondary-button:hover {
+    background: #f9f4f1;
+  }
+
+  .icon-button {
+    display: inline-grid;
+    width: 2.35rem;
+    height: 2.35rem;
+    place-items: center;
+    flex-shrink: 0;
+    border: 1px solid #e2d6d0;
+    border-radius: 0.6rem;
+    background: white;
+    color: #735d56;
+    transition: all 180ms ease;
+  }
+
+  .icon-button:hover {
+    border-color: #cdaea3;
+    background: #faf4f1;
+    color: #963b28;
+  }
+
+  .admin-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    color: #66514a;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .admin-input {
+    width: 100%;
+    border: 1px solid #ded1cb;
+    border-radius: 0.6rem;
+    background: #fcfaf9;
+    padding: 0.75rem 0.85rem;
+    color: #34231e;
+    font-size: 0.85rem;
+    font-weight: 400;
+    outline: none;
+    transition:
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .admin-input::placeholder {
+    color: #ad9992;
+  }
+
+  .admin-input:focus {
+    border-color: #963b28;
+    box-shadow: 0 0 0 3px rgb(150 59 40 / 0.08);
+  }
+}
+
+.pattern-lines {
+  background-image: repeating-linear-gradient(
+    120deg,
+    transparent,
+    transparent 18px,
+    rgba(255, 255, 255, 0.2) 18px,
+    rgba(255, 255, 255, 0.2) 19px
+  );
+}
+
+.welcome-in,
+.modal-in {
+  animation: welcome-in 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
