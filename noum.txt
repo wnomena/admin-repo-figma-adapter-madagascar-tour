@@ -10,15 +10,9 @@ A faire :
 
 Gestion de contact  :
 
-Création d'une interface pour afficher la liste de contact avec toutes ces informations
+Un lien pour avoir un code client de google pout l'oauth : https://docs.google.com/document/d/1DCO5bv3bN70iceqRzWIas4fgm-QMGIe2F_3un-SP7HM/edit?tab=t.0
 
-Afficher les détails du contact selon l'aspet de celui ci, soit il n’y a que ces nom, adresse mail, sujet et body et il peut aussi être que Nom complet, email,telephone,date de départ ouhaité (beginnning), nombre de personne, corps, totalprice, id du circuit concerné.
-
-Lors de l'affichage des listes déjà, il faut que ceux non répondu (avec completed 0) soit ajouter en haut de la liste et ceux déjà repondu en bas noté grisé.
-
-En cliquant sur chacun de ces listes, il y a dedans toutes les détails selon son aspect, puis si c'est pas encore noté répondu, il faut mettre trois touche noté répondu, fermer. Si c'est déjà répondu, il faut juste ajouter le bouton fermer.
-
-A la fin il faut faire l'authentification AOTH pour le login, il n'y aura pas de formulaire pour ajout d'adresse mail et de mots de passe pour des question de sécurité mais l'on va utiliser les compte google. 
+Il faut créer un intérface maintnant qui va permettre de faire connecter le client depuis le coompte google puis créer le token en backend
 
 On fa faire pour un token de 8 heeures mais encore à voir selon les futures conversation avec l'équipe.
 
