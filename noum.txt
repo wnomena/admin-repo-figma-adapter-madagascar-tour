@@ -10,12 +10,7 @@ A faire :
 
 Gestion de contact  :
 
-Un lien pour avoir un code client de google pout l'oauth : https://docs.google.com/document/d/1DCO5bv3bN70iceqRzWIas4fgm-QMGIe2F_3un-SP7HM/edit?tab=t.0
+Tout ce qui est liaison vers le backend, pour le moment jtout le front fonctionne,
 
-Il faut créer un intérface maintnant qui va permettre de faire connecter le client depuis le coompte google puis créer le token en backend
-
-On fa faire pour un token de 8 heeures mais encore à voir selon les futures conversation avec l'équipe.
-
-Création de touches de déconnexion.
-
-
+il reste l'authentification à mettre dans le front /auth pour la création de token coté backend.
+Il la tout ce qui est api pour le circuit, ainsi que pour le contacte 

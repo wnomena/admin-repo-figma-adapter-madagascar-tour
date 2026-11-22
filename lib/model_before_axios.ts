@@ -1,3 +1,5 @@
+import {CircuitApi} from "./axios";
+
 export type CircuitData = {
   id: number;
   title: string | null;
@@ -5,7 +7,7 @@ export type CircuitData = {
   duration: string | null;
   difficulty: number;
   price: number;
-  image: string | FormData;
+  image: string | File | null;
   description: string;
 };
 
@@ -52,6 +54,44 @@ export class CircuitDataSet {
     this.circuit = { ...circuit };
   }
 
+  setCircuitField<K extends keyof CircuitData>(field: K, value: CircuitData[K]): void {
+    if (!this.circuit) {
+      this.circuit = {
+        id: 0,
+        title: null,
+        subtitle: null,
+        duration: null,
+        difficulty: 1,
+        price: 0,
+        image: null,
+        description: "",
+      };
+    }
+
+    this.circuit = { ...this.circuit, [field]: value };
+  }
+
+  toCircuitFormData(): FormData {
+    const formData = new FormData();
+    if (!this.circuit) return formData;
+
+    formData.append("id", String(this.circuit.id));
+    formData.append("title", this.circuit.title ?? "");
+    formData.append("subtitle", this.circuit.subtitle ?? "");
+    formData.append("duration", this.circuit.duration ?? "");
+    formData.append("difficulty", String(this.circuit.difficulty));
+    formData.append("price", String(this.circuit.price));
+    formData.append("description", this.circuit.description);
+
+    if (this.circuit.image instanceof File) {
+      formData.append("image", this.circuit.image);
+    } else if (typeof this.circuit.image === "string" && this.circuit.image) {
+      formData.append("image", this.circuit.image);
+    }
+
+    return formData;
+  }
+
   setAdrenaline(adrenaline: AdrenalineData[]): void {
     this.adrenaline = adrenaline.map((item) => ({ ...item }));
   }
@@ -67,7 +107,7 @@ export class CircuitDataSet {
   setItineraire(itineraire: ItineraireData[]): void {
     this.itineraire = itineraire.map((item) => ({ ...item }));
   }
-
+  
   getData(): {
     circuit: CircuitData | null;
     adrenaline: AdrenalineData[];
