@@ -5,7 +5,7 @@ export type CircuitData = {
   duration: string | null;
   difficulty: number;
   price: number;
-  image: string;
+  image: string | FormData;
   description: string;
 };
 
@@ -35,6 +35,11 @@ export type ItineraireData = {
   description: string;
   day: number;
 };
+
+/**
+ * Il y a un point à voir sur l'ajout des données sur la classe car, les données qui arrivent doivent être en Formdata pour mieux modeliser manuellement lors de l'ajout de ces élements dans l'attribut de la classe.
+ * Il faut aussi trouver un moyen d'enregistrer l'image dans image de circuit avant l'envoit vers l'api
+ */
 
 export class CircuitDataSet {
   private circuit: CircuitData | null = null;

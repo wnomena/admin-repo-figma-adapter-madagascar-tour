@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { CircuitDataSet } from "../lib/model_before_axios";
 
   type Circuit = {
   id: number;
@@ -979,10 +980,12 @@ function RelatedDetailsWizard({
   initialDetails,
   onBack,
   onReview,
+  onStepValidated,
 }: {
   initialDetails: RelatedCircuitDetails;
   onBack: () => void;
   onReview: (details: RelatedCircuitDetails) => void;
+  onStepValidated: (step: number, details: RelatedCircuitDetails) => void;
 }) {
   const [step, setStep] = useState(0);
   const [equipmentOptions, setEquipmentOptions] = useState(() => [
@@ -1025,6 +1028,7 @@ function RelatedDetailsWizard({
   };
 
   const next = () => {
+    onStepValidated(step, details);
     if (step < 3) setStep((current) => current + 1);
     else onReview(details);
   };
@@ -1324,6 +1328,7 @@ function AddCircuitPage({
   const [relatedDetails, setRelatedDetails] = useState<RelatedCircuitDetails>(
     initialDetails ?? emptyDetails,
   );
+  const [circuitDataSet] = useState(() => new CircuitDataSet());
   const [imageName, setImageName] = useState(
     initialCircuit?.image ? "Image actuelle du circuit" : "",
   );
@@ -1364,6 +1369,7 @@ function AddCircuitPage({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    circuitDataSet.setCircuit(form);
     setStep(2);
   };
 
@@ -1598,6 +1604,40 @@ function AddCircuitPage({
         <RelatedDetailsWizard
           initialDetails={initialDetails ?? emptyDetails}
           onBack={() => setStep(1)}
+          onStepValidated={(validatedStep, details) => {
+            if (validatedStep === 0) {
+              circuitDataSet.setEquipement(
+                details.equipment.map((equipment, index) => ({
+                  id: index + 1,
+                  equipment,
+                  circuit_id: form.id,
+                })),
+              );
+            } else if (validatedStep === 1) {
+              circuitDataSet.setIncluded(
+                details.included.map((content, index) => ({
+                  id: index + 1,
+                  content,
+                  circuit_id: form.id,
+                })),
+              );
+            } else if (validatedStep === 2) {
+              circuitDataSet.setItineraire(
+                details.itinerary.map((item) => ({
+                  ...item,
+                  circuit_id: form.id,
+                })),
+              );
+            } else if (validatedStep === 3) {
+              circuitDataSet.setAdrenaline(
+                details.adrenaline.map((content, index) => ({
+                  id: index + 1,
+                  content,
+                  circuit_id: form.id,
+                })),
+              );
+            }
+          }}
           onReview={(details) => {
             setRelatedDetails(details);
             setShowSummary(true);
