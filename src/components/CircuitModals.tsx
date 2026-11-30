@@ -1,5 +1,6 @@
 import { Dispatch, FormEvent, SetStateAction, useState } from "react";
 import type { Circuit, ItineraryDetail, RelatedCircuitDetails } from "../types";
+import { CircuitData, CircuitDataSet } from "../../lib/model_before_axios";
 import {
   existingAdrenaline,
   existingEquipment,
@@ -8,6 +9,7 @@ import {
 } from "../data";
 import { Difficulty } from "../pages/CircuitsPage";
 import { icons } from "./Icons";
+import { CircuitApi, SetImageApi } from "../../lib/axios";
 
 export function CircuitModal({
   circuit,
@@ -630,15 +632,15 @@ export function ItineraryDetails({
             />
           </label>
           <label className="admin-label">
-            Ordre / référence
-            <input
+            Ordre
+            <input type="number"
               required
               value={item.order_id}
               onChange={(event) =>
                 setItem((current) => ({ ...current, order_id: event.target.value }))
               }
               className="admin-input bg-white!"
-              placeholder="Ex. ETAPE-04"
+              placeholder="Ex. 1, 2, 3…"
             />
           </label>
         </div>
@@ -820,19 +822,151 @@ export function RelatedDetailsWizard({
 
 export function CircuitSummaryModal({
   circuit,
+  imageFile,
   imageName,
   details,
   isEditing,
   onAdjust,
   onConfirm,
 }: {
-  circuit: Circuit;
+  circuit: CircuitData;
+  imageFile: File | null;
   imageName: string;
   details: RelatedCircuitDetails;
   isEditing: boolean;
   onAdjust: () => void;
   onConfirm: () => void;
 }) {
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const handleConfirm = async () => {
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      const circuitIdParam = new URLSearchParams(window.location.search).get("circuitId");
+      const editingCircuitId = circuitIdParam === null ? null : Number(circuitIdParam);
+      if (
+        circuitIdParam !== null &&
+        (editingCircuitId === null ||
+          !Number.isInteger(editingCircuitId) ||
+          editingCircuitId <= 0)
+      ) {
+        setSaveError("L'identifiant du circuit à modifier est invalide.");
+        return;
+      }
+
+      // 1. Envoi de l'image si un fichier a été sélectionné
+      if (imageFile) {
+        const imageRes = await SetImageApi.setImage(imageFile);
+        if (imageRes.status !== "ok") {
+          setSaveError("L'envoi de l'image a échoué. Vérifiez le fichier image et réessayez.");
+          return;
+        }
+      }
+      const file_extention =  imageName.split(".").pop() as string
+      const filename =  imageName.normalize("NFD")
+                            .replace(/[\u0300-\u036f]/g, "")
+                            .trim()
+                            .replace(/\s+/g, "_")
+                            .replace(/[^a-zA-Z0-9_]/g, "")
+                            .replace(/^_+|_+$/g, "")
+        const filename_will = filename.split(file_extention.toString())[0] + "." + file_extention
+
+      // 2. Envoi des données principales du circuit
+      console.log("revue du nom de l'image :", filename_will);
+      const circuitPayload = {  
+        title: circuit.title,
+        subtitle: circuit.subtitle,
+        duration: circuit.duration,
+        difficulty: circuit.difficulty,
+        price: circuit.price,
+        image: filename_will,
+        description: circuit.description,
+      };
+      console.log("revue du nom de l'image :", circuitPayload.image);  
+      let circuitId: number;
+      if (editingCircuitId !== null) {
+        const circuitRes = await CircuitApi.putCircuit(editingCircuitId, circuitPayload);
+        if (circuitRes.status !== "ok") {
+          setSaveError("La modification du circuit a échoué. Vérifiez les informations principales et réessayez.");
+          return;
+        }
+        circuitId = editingCircuitId;
+      } else {
+        const circuitRes = await CircuitApi.postCircuit(circuitPayload);
+        if (circuitRes.status !== "ok") {
+          setSaveError("La création du circuit a échoué. Vérifiez les informations principales et réessayez.");
+          return;
+        }
+        circuitId = circuitRes.message;
+      }
+
+      // 3. Create or replace all related groups for this circuit
+      const equipmentPayload = {
+        equipment: details.equipment,
+        circuit_id: circuitId,
+      };
+      const includedPayload = {
+        content: details.included,
+        circuit_id: circuitId,
+      };
+      const adrenalinePayload = {
+        content: details.adrenaline,
+        circuit_id: circuitId,
+      };
+      const itineraryPayload = {
+        itinerary: details.itinerary.map(({ place, order_id, description, day }) => ({
+          place,
+          order_id,
+          description,
+          day,
+        })),
+        circuit_id: circuitId,
+      };
+
+      const detailPromises: Promise<{ status: string; message: unknown }>[] =
+        editingCircuitId !== null
+          ? [
+              CircuitApi.putEquipmentGroup(circuitId, equipmentPayload),
+              CircuitApi.putIncludedGroup(circuitId, includedPayload),
+              CircuitApi.putAdrenalineGroup(circuitId, adrenalinePayload),
+              CircuitApi.putItineraryGroup(circuitId, itineraryPayload),
+            ]
+          : [
+              ...(details.equipment.length > 0
+                ? [CircuitApi.postEquipment(equipmentPayload)]
+                : []),
+              ...(details.included.length > 0 ? [CircuitApi.postIncluded(includedPayload)] : []),
+              ...(details.adrenaline.length > 0
+                ? [CircuitApi.postAdrenaline(adrenalinePayload)]
+                : []),
+              ...(details.itinerary.length > 0 ? [CircuitApi.postItinerary(itineraryPayload)] : []),
+            ];
+
+      const detailResults = await Promise.all(detailPromises);
+      const failedDetails = detailResults.filter((r) => r.status !== "ok");
+
+      if (failedDetails.length > 0) {
+        setSaveError(
+          `${failedDetails.length} élément(s) associé(s) n'ont pas pu être enregistrés. Vérifiez les équipements, inclus, itinéraires et expériences, puis réessayez.`,
+        );
+        return;
+      }
+
+      // 5. Tout est ok : on appelle onConfirm
+      onConfirm();
+    } catch (err) {
+      console.error("Erreur lors de la sauvegarde du circuit :", err);
+      setSaveError(
+        "Une erreur inattendue s'est produite. Vérifiez votre connexion et l'ensemble des informations saisies, puis réessayez.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#25130e]/55 p-4 backdrop-blur-sm"
@@ -858,7 +992,7 @@ export function CircuitSummaryModal({
         <div className="p-6 sm:p-8">
           <div className="overflow-hidden rounded-xl border border-[#e8ddd7]">
             <img
-              src={circuit.image}
+              src={imageFile ? URL.createObjectURL(imageFile) : circuit.image}
               alt={`Aperçu de ${circuit.title}`}
               className="h-52 w-full bg-[#f4ece8] object-cover sm:h-64"
             />
@@ -869,7 +1003,7 @@ export function CircuitSummaryModal({
               <p className="mt-2 text-sm font-medium text-[#9a4935]">{circuit.subtitle}</p>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
                 <SummaryItem label="Identifiant temporaire" value={String(circuit.id)} />
-                <SummaryItem label="Durée" value={circuit.duration} />
+                <SummaryItem label="Durée" value={circuit.duration as string} />
                 <SummaryItem label="Prix" value={`${circuit.price.toLocaleString("fr-FR")} €`} />
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#9b827a]">
@@ -933,15 +1067,93 @@ export function CircuitSummaryModal({
             </button>
             <button
               type="button"
-              onClick={onConfirm}
+              onClick={handleConfirm}
               autoFocus
-              className="primary-button justify-center"
+              disabled={isSaving}
+              className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isEditing ? "Valider toutes les modifications" : "Valider et créer le circuit"}
             </button>
           </div>
         </div>
       </div>
+
+      {/* Modal de traitement en cours */}
+      {isSaving && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center bg-[#25130e]/65 p-4 backdrop-blur-sm"
+          role="status"
+          aria-live="polite"
+          aria-label="Traitement en cours"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-2xl text-center">
+            <div className="mb-5 flex justify-center">
+              <svg
+                className="h-10 w-10 animate-spin text-[#963b28]"
+                fill="none"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-[#2d1a14]">Enregistrement en cours…</h3>
+            <p className="mt-2 text-sm text-[#806b64]">
+              Veuillez patienter pendant l'envoi du circuit et de ses données associées.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Modal d'erreur */}
+      {saveError && !isSaving && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center bg-[#25130e]/65 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="save-error-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-2xl text-center">
+            <div className="mb-4 flex justify-center">
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-red-50 text-red-700">
+                <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
+            <h3 id="save-error-title" className="text-lg font-bold text-[#2d1a14]">
+              Erreur lors de l'enregistrement
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-[#806b64]">{saveError}</p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setSaveError(null)}
+              className="mt-6 w-full rounded-xl bg-[#963b28] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#7d3121] focus:outline-none focus:ring-2 focus:ring-[#963b28] focus:ring-offset-2"
+            >
+              Revoir les informations
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ type MeResponse =
       picture?: string;
     };
 
+
 function normalizeUser(response: MeResponse): GoogleUser | null {
   const source = (
     "user" in response && response.user ? response.user : response

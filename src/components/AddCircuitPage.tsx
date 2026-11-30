@@ -1,4 +1,4 @@
-import { ChangeEvent, FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { CircuitDataSet } from "../../lib/model_before_axios";
 import type { Circuit, RelatedCircuitDetails } from "../types";
 import { RelatedDetailsWizard, CircuitSummaryModal } from "./CircuitModals";
@@ -88,6 +88,11 @@ export function AddCircuitPage({
     reader.readAsDataURL(file);
   };
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    params.get("circuitId");
+  }, []);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     circuitDataSet.setCircuitField("id", form.id);
@@ -98,7 +103,7 @@ export function AddCircuitPage({
     circuitDataSet.setCircuitField("price", form.price);
     circuitDataSet.setCircuitField("description", form.description);
     circuitDataSet.setCircuitField("image", imageFile ?? form.image);
-    setStep(2);
+    setStep(2)
   };
 
   return (
@@ -376,6 +381,7 @@ export function AddCircuitPage({
       {showSummary && (
         <CircuitSummaryModal
           circuit={form}
+          imageFile={imageFile}
           imageName={imageName}
           details={relatedDetails}
           isEditing={Boolean(initialCircuit)}

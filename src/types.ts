@@ -5,7 +5,7 @@ export type Circuit = {
   duration: string;
   difficulty: number;
   price: number;
-  image: string;
+  image: File | string | null;
   description: string;
 };
 

@@ -220,6 +220,9 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
                 if (detailedCircuit) closeDetailedEdit();
               }}
               onCreate={(circuit, details) => {
+                /*Il faut faire l'intégration de l'api d'ajout vers le bacend ici */
+                console.log("Circuit créé :", circuit);
+                console.log("Détails associés :", details);
                 setCircuits((current) =>
                   detailedCircuit
                     ? current.map((item) => (item.id === circuit.id ? circuit : item))

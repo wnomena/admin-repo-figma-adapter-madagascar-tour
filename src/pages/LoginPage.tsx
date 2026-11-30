@@ -1,5 +1,7 @@
 import { GoogleLogin } from "@react-oauth/google";
 import logoSrc from "../logo.png";
+import { useEffect, useState } from "react";
+import { CircuitApi, LoginApi } from "../../lib/axios";
 
 type GoogleUser = {
   credential?: string;
@@ -17,6 +19,23 @@ function parseJwt(token: string): Record<string, string> {
 }
 
 export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) {
+  const [Connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    CircuitApi.GetCurrentUser().then((response) => {
+
+      console.log("Réponse de l'API GetCurrentUser :", response);
+      console.log(response.data)
+      if (response.status === 'ok') {
+        setConnected(true);
+        onLogin(response.data);
+      }
+    }).catch((error) => {
+      console.error("Erreur lors de la récupération de l'utilisateur actuel :", error);
+    });
+  }, []);
+
+  if (!Connected) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#fdf8f5] p-6">
       <div className="w-full max-w-sm">
@@ -44,7 +63,17 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
                   email: payload["email"] ?? "",
                   picture: payload["picture"] ?? "",
                 };
-                onLogin(user);
+                console.log(user)
+                LoginApi.loginWithGoogle(user).then((response  => {
+                  if (response.status == "ok") {
+                    setConnected(true);
+                    onLogin(user);
+                  } else {
+                    console.error("Erreur lors de la connexion Google 1 :", response.message);
+                  }
+                })).catch((error) => {
+                  console.error("Erreur lors de la connexion Google 2 :", error);
+                });
               }}
               onError={() => {
                 console.error("Erreur lors de la connexion Google");
@@ -68,6 +97,7 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
       </div>
     </div>
   );
+}
 }
 
 export type { GoogleUser };
