@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Circuit, RelatedCircuitDetails } from "./types";
-import { initialCircuitDetails, initialCircuits, initialMessages } from "./data";
+import type { Circuit, ContactMessage, RelatedCircuitDetails } from "./types";
+import type { CircuitWithRelations } from "../lib/model_before_axios";
 import { Brand, icons } from "./components/Icons";
 import { AddCircuitPage } from "./components/AddCircuitPage";
 import { CircuitModal, EditScopeModal, DeleteCircuitModal } from "./components/CircuitModals";
@@ -8,13 +8,68 @@ import { CircuitsPage } from "./pages/CircuitsPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { LegalPage } from "./pages/LegalPages";
 import type { GoogleUser } from "./pages/LoginPage";
+import { CircuitApi, ContactApi } from "../lib/axios";
+
+type BackendRelation = Record<string, unknown>;
+
+function relationItems(circuit: CircuitWithRelations, aliases: string[]): BackendRelation[] {
+  const aliasSet = new Set(aliases.map((alias) => alias.toLowerCase()));
+  const relationKey = Object.keys(circuit).find((key) => aliasSet.has(key.toLowerCase()));
+  const relation = relationKey ? circuit[relationKey] : undefined;
+  const items = Array.isArray(relation) ? relation : relation ? [relation] : [];
+  return items.filter(
+    (item): item is BackendRelation => typeof item === "object" && item !== null,
+  );
+}
+
+function relatedDetails(circuit: CircuitWithRelations): RelatedCircuitDetails {
+  const equipment = relationItems(circuit, ["equipment", "equipments", "equipement", "equipements"])
+    .map((item) => String(item.equipment ?? item.content ?? ""))
+    .filter(Boolean);
+  const included = relationItems(circuit, ["included", "includeds", "inclusion", "inclusions"])
+    .map((item) => String(item.content ?? item.included ?? ""))
+    .filter(Boolean);
+  const adrenaline = relationItems(circuit, ["adrenaline", "adrenalines"])
+    .map((item) => String(item.content ?? item.adrenaline ?? ""))
+    .filter(Boolean);
+  const itinerary = relationItems(circuit, ["itinerary", "itineraries", "itineraire", "itineraires"])
+    .map((item, index) => ({
+      id: Number(item.id ?? index + 1),
+      place: String(item.place ?? ""),
+      order_id: Number(item.order_id ?? index + 1),
+      description: String(item.description ?? ""),
+      day: Number(item.day ?? 1),
+    }));
+
+  return { equipment, included, itinerary, adrenaline };
+}
+
+function mapBackendCircuit(circuit: CircuitWithRelations): Circuit {
+  return {
+    id: circuit.id,
+    title: String(circuit.title ?? ""),
+    subtitle: String(circuit.subtitle ?? ""),
+    duration: String(circuit.duration ?? ""),
+    difficulty: Number(circuit.difficulty ?? 1),
+    price: Number(circuit.price ?? 0),
+    image: typeof circuit.image === "string" ? circuit.image : "",
+    description: String(circuit.description ?? ""),
+  };
+}
+
+const emptyRelatedDetails: RelatedCircuitDetails = {
+  equipment: [],
+  included: [],
+  itinerary: [],
+  adrenaline: [],
+};
 
 export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () => void }) {
   const [activePage, setActivePage] = useState<"circuits" | "contacts" | "legal">("circuits");
-  const [circuits, setCircuits] = useState(initialCircuits);
-  const [circuitDetails, setCircuitDetails] =
-    useState<Record<number, RelatedCircuitDetails>>(initialCircuitDetails);
-  const [messages, setMessages] = useState(initialMessages);
+  const [circuits, setCircuits] = useState<Circuit[]>([]);
+  const [circuitDetails, setCircuitDetails] = useState<Record<number, RelatedCircuitDetails>>({});
+  const [availableDetails, setAvailableDetails] = useState(emptyRelatedDetails);
+  const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [editing, setEditing] = useState<Circuit | null | undefined>(undefined);
   const [editScopeCircuit, setEditScopeCircuit] = useState<Circuit | null>(null);
   const [addingCircuit, setAddingCircuit] = useState(false);
@@ -23,8 +78,67 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
     return value ? Number(value) : null;
   });
   const [deletingCircuit, setDeletingCircuit] = useState<Circuit | null>(null);
+    const [isDeletingCircuit, setIsDeletingCircuit] = useState(false);
+    const [deleteCircuitError, setDeleteCircuitError] = useState<string | null>(null);
   const [showWelcome, setShowWelcome] = useState(true);
   const [mobileMenu, setMobileMenu] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([CircuitApi.getCircuits(), ContactApi.getMessages()])
+      .then(([response, messagesResponse]) => {
+
+        if (!active) return;
+
+
+        if (response.status !== "ok") {
+          throw new Error("Le backend n’a pas pu retourner les circuits.");
+        }
+        console.log("Réponse de l'API getCircuits :", response);
+        const catalog = response.message.map((backendCircuit) => ({
+          circuit: mapBackendCircuit(backendCircuit),
+          details: relatedDetails(backendCircuit),
+        }));
+        setCircuits(catalog.map(({ circuit }) => circuit));
+        setCircuitDetails(
+          Object.fromEntries(catalog.map(({ circuit, details }) => [circuit.id, details])),
+        );
+        setAvailableDetails(
+          catalog.reduce<RelatedCircuitDetails>(
+            (combined, item) => ({
+              equipment: [...new Set([...combined.equipment, ...item.details.equipment])],
+              included: [...new Set([...combined.included, ...item.details.included])],
+              itinerary: [
+                ...combined.itinerary,
+                ...item.details.itinerary.filter(
+                  (entry) => !combined.itinerary.some((known) => known.id === entry.id),
+                ),
+              ],
+              adrenaline: [...new Set([...combined.adrenaline, ...item.details.adrenaline])],
+            }),
+            emptyRelatedDetails,
+          ),
+        );
+      if( messagesResponse.status === "ok") {
+        console.log("Réponse de l'API getMessages :", messagesResponse);
+        setMessages(messagesResponse.message);
+      }
+    })
+      .catch((error: unknown) => {
+        if (active) console.error("Erreur lors du chargement des circuits ou des messages :", error);
+      });
+
+    CircuitApi.getCircuits()
+      .then((response) => {
+      })
+      .catch((error: unknown) => {
+        if (active) console.error("Erreur lors du chargement des circuits :", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -61,7 +175,36 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
 
   const deleteCircuit = (id: number) => {
     const circuit = circuits.find((item) => item.id === id);
-    if (circuit) setDeletingCircuit(circuit);
+    if (circuit) {
+      setDeleteCircuitError(null);
+      setDeletingCircuit(circuit);
+    }
+  };
+
+  const confirmDeleteCircuit = async () => {
+    if (!deletingCircuit || isDeletingCircuit) return;
+
+    setIsDeletingCircuit(true);
+    setDeleteCircuitError(null);
+    try {
+      const response = await CircuitApi.deleteCircuit(deletingCircuit.id);
+      if (response.status !== "ok") {
+        throw new Error("Le backend a refusé la suppression du circuit.");
+      }
+
+      setCircuits((current) => current.filter((circuit) => circuit.id !== deletingCircuit.id));
+      setCircuitDetails((current) => {
+        const next = { ...current };
+        delete next[deletingCircuit.id];
+        return next;
+      });
+      setDeletingCircuit(null);
+    } catch (error) {
+      console.error("Erreur lors de la suppression du circuit :", error);
+      setDeleteCircuitError("La suppression a échoué. Vérifiez la connexion puis réessayez.");
+    } finally {
+      setIsDeletingCircuit(false);
+    }
   };
 
   const changePage = (page: "circuits" | "contacts" | "legal") => {
@@ -215,6 +358,7 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
               key={detailedCircuit?.id ?? "new-circuit"}
               initialCircuit={detailedCircuit}
               initialDetails={detailedCircuit ? circuitDetails[detailedCircuit.id] : undefined}
+              availableDetails={availableDetails}
               onCancel={() => {
                 setAddingCircuit(false);
                 if (detailedCircuit) closeDetailedEdit();
@@ -266,11 +410,17 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
                     <ContactsPage
                       messages={messages}
                       onRead={(id) =>
-                        setMessages((current) =>
-                          current.map((message) =>
-                            message.id === id ? { ...message, Completed: 0 } : message,
-                          ),
-                        )
+                        ContactApi.markAsRead(id).then((response) => {
+                          if (response.status === "ok") {
+                            setMessages((current) =>
+                              current.map((message) =>
+                                message.id === id ? { ...message, Completed: 0 } : message,
+                              ),
+                            );
+                          }
+
+                          return response;
+                        })
                       }
                     />
                   )}
@@ -304,18 +454,12 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
       {deletingCircuit && (
         <DeleteCircuitModal
           circuit={deletingCircuit}
-          onClose={() => setDeletingCircuit(null)}
-          onConfirm={() => {
-            setCircuits((current) =>
-              current.filter((circuit) => circuit.id !== deletingCircuit.id),
-            );
-            setCircuitDetails((current) => {
-              const next = { ...current };
-              delete next[deletingCircuit.id];
-              return next;
-            });
+          onClose={() => {
             setDeletingCircuit(null);
           }}
+          onConfirm={confirmDeleteCircuit}
+          isDeleting={isDeletingCircuit}
+          error={deleteCircuitError}
         />
       )}
 

@@ -11,6 +11,10 @@ export type CircuitData = {
   description: string;
 };
 
+export type CircuitWithRelations = CircuitData & {
+  [relationName: string]: unknown;
+};
+
 export type AdrenalineData = {
   id: number;
   content: string;
@@ -32,10 +36,15 @@ export type IncludedData = {
 export type ItineraireData = {
   id: number;
   place: string;
-  order_id: string;
+  order_id: number;
   circuit_id: number | null;
   description: string;
   day: number;
+};
+
+export type ItineraryBatchData = {
+  circuit_id: number;
+  itinerary: Omit<ItineraireData, "id" | "circuit_id">[];
 };
 
 /**

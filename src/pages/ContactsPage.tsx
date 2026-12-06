@@ -51,7 +51,7 @@ export function ContactsPage({
                   </p>
                 )}
                 <p className="text-[10px] font-semibold text-[#a68f87]">
-                  {message.number_of_person} pers. · {message.total_price.toLocaleString("fr-FR")} €
+                  {message.number_of_person} pers. · {message.total_price.toString()} €
                 </p>
               </div>
             </button>

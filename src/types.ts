@@ -32,7 +32,7 @@ export type SubCircuit = {
 export type ItineraryDetail = {
   id: number;
   place: string;
-  order_id: string;
+  order_id: number;
   description: string;
   day: number;
 };

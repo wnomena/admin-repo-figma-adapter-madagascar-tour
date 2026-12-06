@@ -3,7 +3,7 @@ import { AdminApp } from "./AdminApp";
 import { PublicLegalPage } from "./pages/LegalPages";
 import { LoginPage, type GoogleUser } from "./pages/LoginPage";
 import { googleLogout } from "@react-oauth/google";
-import { CircuitApi } from "../lib/axios";
+import { CircuitApi, LoginApi } from "../lib/axios";
 
 const AUTH_PARAM = "auth";
 const AUTH_PARAM_VALUE = "login";
@@ -27,30 +27,33 @@ export default function App() {
 
   // --- Vérification initiale de session ---
   useEffect(() => {
-    // Si le user est déjà dans le state, on affiche directement AdminApp
-    if (user) {
-      setIsCheckingSession(false);
-      return;
-    }
-
-    CircuitApi.GetCurrentUser()
-      .then((response) => {
-        if (response.status === "ok" && response.data) {
-          setUser(response.data);
-        } else {
-          redirectToLogin();
-        }
-      })
-      .catch((error) => {
-        const statusCode = error?.response?.status;
-        // 400 = mauvaise requête → on ne redirige pas
-        if (statusCode !== 400) {
-          redirectToLogin();
-        }
-      })
-      .finally(() => {
+    const checkSession = async () => {
+      console.log(import.meta.env.VITE_GOOGLE_CLIENT_ID);
+      // Si le user est déjà dans le state, on affiche directement AdminApp
+      if (user) {
         setIsCheckingSession(false);
-      });
+        return;
+      }
+
+      try {
+        console.log("Vérification de la session en cours...");
+        const response = await CircuitApi.GetCurrentUser();
+        console.log("Réponse de l'API GetCurrentUser :", response);
+        if (response.status === "ok" && response.message) {
+          console.log("Utilisateur actuel récupéré :", response.message);
+          setUser(response.message as GoogleUser);
+        }
+      } catch (error) {
+        console.error(
+          "Erreur lors de la récupération de l'utilisateur actuel :", error
+        );
+        setUser(null);
+      } finally {
+        setIsCheckingSession(false);
+      }
+    };
+
+    void checkSession();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -69,8 +72,8 @@ export default function App() {
     if (wasLoggedIn && user === null) {
       CircuitApi.GetCurrentUser()
         .then((response) => {
-          if (response.status === "ok" && response.data) {
-            setUser(response.data);
+          if (response.status === "ok" && response.message) {
+            setUser(response.message as GoogleUser);
           } else {
             setShowSessionExpiredPopup(true);
           }
@@ -155,8 +158,13 @@ export default function App() {
     <AdminApp
       user={user}
       onLogout={() => {
-        googleLogout();
-        setUser(null);
+        LoginApi.logout().then(() => {
+          googleLogout();
+          setUser(null);
+        })
+        .catch((error) => {
+          console.error("Erreur lors de la déconnexion :", error);
+        });
       }}
     />
   );

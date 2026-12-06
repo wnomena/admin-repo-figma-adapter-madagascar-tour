@@ -7,11 +7,13 @@ import { Difficulty } from "../pages/CircuitsPage";
 export function AddCircuitPage({
   initialCircuit,
   initialDetails,
+  availableDetails,
   onCancel,
   onCreate,
 }: {
   initialCircuit?: Circuit;
   initialDetails?: RelatedCircuitDetails;
+  availableDetails: RelatedCircuitDetails;
   onCancel: () => void;
   onCreate: (circuit: Circuit, details: RelatedCircuitDetails) => void;
 }) {
@@ -248,6 +250,7 @@ export function AddCircuitPage({
               <label className="admin-label">
                 Niveau de difficulté
                 <select
+                  required
                   value={form.difficulty}
                   onChange={(event) => update("difficulty", Number(event.target.value))}
                   className="admin-input"
@@ -336,6 +339,7 @@ export function AddCircuitPage({
       {step === 2 && (
         <RelatedDetailsWizard
           initialDetails={initialDetails ?? emptyDetails}
+          availableDetails={availableDetails}
           onBack={() => setStep(1)}
           onStepValidated={(validatedStep, details) => {
             if (validatedStep === 0) {

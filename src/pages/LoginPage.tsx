@@ -19,23 +19,8 @@ function parseJwt(token: string): Record<string, string> {
 }
 
 export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) {
-  const [Connected, setConnected] = useState(false);
 
-  useEffect(() => {
-    CircuitApi.GetCurrentUser().then((response) => {
 
-      console.log("Réponse de l'API GetCurrentUser :", response);
-      console.log(response.data)
-      if (response.status === 'ok') {
-        setConnected(true);
-        onLogin(response.data);
-      }
-    }).catch((error) => {
-      console.error("Erreur lors de la récupération de l'utilisateur actuel :", error);
-    });
-  }, []);
-
-  if (!Connected) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#fdf8f5] p-6">
       <div className="w-full max-w-sm">
@@ -55,7 +40,6 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
           <div className="flex justify-center">
             <GoogleLogin
               onSuccess={(response) => {
-                
                 const payload = parseJwt(response.credential ?? "");
                 const user: GoogleUser = {
                   credential: response.credential ?? "",
@@ -66,13 +50,10 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
                 console.log(user)
                 LoginApi.loginWithGoogle(user).then((response  => {
                   if (response.status == "ok") {
-                    setConnected(true);
                     onLogin(user);
-                  } else {
-                    console.error("Erreur lors de la connexion Google 1 :", response.message);
-                  }
+                  } 
                 })).catch((error) => {
-                  console.error("Erreur lors de la connexion Google 2 :", error);
+                  console.error("Erreur lors de la connexion Google 2 :", error.message);
                 });
               }}
               onError={() => {
@@ -97,7 +78,6 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
       </div>
     </div>
   );
-}
 }
 
 export type { GoogleUser };

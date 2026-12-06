@@ -1,12 +1,6 @@
-import { Dispatch, FormEvent, SetStateAction, useState } from "react";
+import { Dispatch, FormEvent, SetStateAction, useEffect, useState } from "react";
 import type { Circuit, ItineraryDetail, RelatedCircuitDetails } from "../types";
 import { CircuitData, CircuitDataSet } from "../../lib/model_before_axios";
-import {
-  existingAdrenaline,
-  existingEquipment,
-  existingIncluded,
-  existingItineraries,
-} from "../data";
 import { Difficulty } from "../pages/CircuitsPage";
 import { icons } from "./Icons";
 import { CircuitApi, SetImageApi } from "../../lib/axios";
@@ -112,6 +106,7 @@ export function CircuitModal({
             <label className="admin-label">
               Difficulté
               <select
+                required
                 value={form.difficulty}
                 onChange={(e) => update("difficulty", Number(e.target.value))}
                 className="admin-input"
@@ -410,10 +405,14 @@ export function DeleteCircuitModal({
   circuit,
   onClose,
   onConfirm,
+  isDeleting = false,
+  error,
 }: {
   circuit: Circuit;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
+  isDeleting?: boolean;
+  error?: string | null;
 }) {
   return (
     <div
@@ -446,17 +445,28 @@ export function DeleteCircuitModal({
           <strong className="text-[#4b332c]">{circuit.title}</strong>. Cette action est irréversible
           et les sous-circuits associés seront également supprimés.
         </p>
+        {error && (
+          <p role="alert" className="mt-4 text-sm font-medium text-red-700">
+            {error}
+          </p>
+        )}
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button type="button" onClick={onClose} className="secondary-button justify-center">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isDeleting}
+            className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-60"
+          >
             Annuler
           </button>
           <button
             type="button"
-            onClick={onConfirm}
+            onClick={() => void onConfirm()}
             autoFocus
-            className="inline-flex items-center justify-center gap-2 rounded-[0.6rem] bg-red-700 px-4 py-3 text-xs font-bold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-red-700"
+            disabled={isDeleting}
+            className="inline-flex items-center justify-center gap-2 rounded-[0.6rem] bg-red-700 px-4 py-3 text-xs font-bold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {icons.trash} Supprimer définitivement
+            {icons.trash} {isDeleting ? "Suppression…" : "Supprimer définitivement"}
           </button>
         </div>
       </div>
@@ -523,6 +533,7 @@ export function SelectableDetails({
         <div className="mt-3 flex flex-col gap-3 sm:flex-row">
           <label className="sr-only">{fieldLabel}</label>
           <input
+            required
             value={newValue}
             onChange={(event) => setNewValue(event.target.value)}
             className="admin-input bg-white!"
@@ -551,7 +562,7 @@ export function ItineraryDetails({
   const [item, setItem] = useState<ItineraryDetail>({
     id: Date.now(),
     place: "",
-    order_id: "",
+    order_id: 0,
     description: "",
     day: 1,
   });
@@ -559,7 +570,7 @@ export function ItineraryDetails({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onAdd({ ...item, id: Date.now() });
-    setItem({ id: Date.now(), place: "", order_id: "", description: "", day: 1 });
+    setItem({ id: Date.now(), place: "", order_id: 0  , description: "", day: 1 });
   };
 
   return (
@@ -637,7 +648,7 @@ export function ItineraryDetails({
               required
               value={item.order_id}
               onChange={(event) =>
-                setItem((current) => ({ ...current, order_id: event.target.value }))
+                setItem((current) => ({ ...current, order_id: Number(event.target.value) }))
               }
               className="admin-input bg-white!"
               placeholder="Ex. 1, 2, 3…"
@@ -667,33 +678,48 @@ export function ItineraryDetails({
 
 export function RelatedDetailsWizard({
   initialDetails,
+  availableDetails,
   onBack,
   onReview,
   onStepValidated,
 }: {
   initialDetails: RelatedCircuitDetails;
+  availableDetails: RelatedCircuitDetails;
   onBack: () => void;
   onReview: (details: RelatedCircuitDetails) => void;
   onStepValidated: (step: number, details: RelatedCircuitDetails) => void;
 }) {
   const [step, setStep] = useState(0);
   const [equipmentOptions, setEquipmentOptions] = useState(() => [
-    ...new Set([...existingEquipment, ...initialDetails.equipment]),
+    ...new Set([...availableDetails.equipment, ...initialDetails.equipment]),
   ]);
   const [includedOptions, setIncludedOptions] = useState(() => [
-    ...new Set([...existingIncluded, ...initialDetails.included]),
+    ...new Set([...availableDetails.included, ...initialDetails.included]),
   ]);
   const [adrenalineOptions, setAdrenalineOptions] = useState(() => [
-    ...new Set([...existingAdrenaline, ...initialDetails.adrenaline]),
+    ...new Set([...availableDetails.adrenaline, ...initialDetails.adrenaline]),
   ]);
   const [itineraryOptions, setItineraryOptions] = useState(() => {
-    const initialIds = new Set(existingItineraries.map((item) => item.id));
+    const initialIds = new Set(availableDetails.itinerary.map((item) => item.id));
     return [
-      ...existingItineraries,
+      ...availableDetails.itinerary,
       ...initialDetails.itinerary.filter((item) => !initialIds.has(item.id)),
     ];
   });
   const [details, setDetails] = useState<RelatedCircuitDetails>(initialDetails);
+
+  useEffect(() => {
+    setEquipmentOptions((current) => [...new Set([...current, ...availableDetails.equipment])]);
+    setIncludedOptions((current) => [...new Set([...current, ...availableDetails.included])]);
+    setAdrenalineOptions((current) => [...new Set([...current, ...availableDetails.adrenaline])]);
+    setItineraryOptions((current) => {
+      const currentIds = new Set(current.map((item) => item.id));
+      return [
+        ...current,
+        ...availableDetails.itinerary.filter((item) => !currentIds.has(item.id)),
+      ];
+    });
+  }, [availableDetails]);
 
   const labels = ["Équipements", "Inclus dans le prix", "Itinéraire", "Adrénaline"];
   const toggleString = (key: "equipment" | "included" | "adrenaline", value: string) =>
@@ -726,6 +752,12 @@ export function RelatedDetailsWizard({
     if (step === 0) onBack();
     else setStep((current) => current - 1);
   };
+
+  const currentStepComplete =
+    (step === 0 && details.equipment.length > 0) ||
+    (step === 1 && details.included.length > 0) ||
+    (step === 2 && details.itinerary.length > 0) ||
+    (step === 3 && details.adrenaline.length > 0);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-[#e8ddd7] bg-white shadow-[0_8px_35px_rgba(67,35,25,0.04)]">
@@ -812,7 +844,12 @@ export function RelatedDetailsWizard({
         <button type="button" onClick={previous} className="secondary-button justify-center">
           ← Précédent
         </button>
-        <button type="button" onClick={next} className="primary-button justify-center">
+        <button
+          type="button"
+          onClick={next}
+          disabled={!currentStepComplete}
+          className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50"
+        >
           {step === 3 ? "Voir le récapitulatif" : "Continuer"}
         </button>
       </div>
@@ -846,7 +883,7 @@ export function CircuitSummaryModal({
 
     try {
       const circuitIdParam = new URLSearchParams(window.location.search).get("circuitId");
-      const editingCircuitId = circuitIdParam === null ? null : Number(circuitIdParam);
+      const editingCircuitId = circuitIdParam === null && !Number.isNaN(circuitIdParam) ? null : Number(circuitIdParam);
       if (
         circuitIdParam !== null &&
         (editingCircuitId === null ||
@@ -858,13 +895,7 @@ export function CircuitSummaryModal({
       }
 
       // 1. Envoi de l'image si un fichier a été sélectionné
-      if (imageFile) {
-        const imageRes = await SetImageApi.setImage(imageFile);
-        if (imageRes.status !== "ok") {
-          setSaveError("L'envoi de l'image a échoué. Vérifiez le fichier image et réessayez.");
-          return;
-        }
-      }
+
       const file_extention =  imageName.split(".").pop() as string
       const filename =  imageName.normalize("NFD")
                             .replace(/[\u0300-\u036f]/g, "")
@@ -874,9 +905,21 @@ export function CircuitSummaryModal({
                             .replace(/^_+|_+$/g, "")
         const filename_will = filename.split(file_extention.toString())[0] + "." + file_extention
 
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append("name", filename_will);
+        formData.append("image", imageFile);
+        const imageRes = await SetImageApi.setImage(formData);
+        if (imageRes.status !== "ok") {
+          setSaveError("L'envoi de l'image a échoué. Vérifiez le fichier image et réessayez.");
+          return;
+        }
+      }
+
       // 2. Envoi des données principales du circuit
       console.log("revue du nom de l'image :", filename_will);
       const circuitPayload = {  
+        id : editingCircuitId ? editingCircuitId : undefined,
         title: circuit.title,
         subtitle: circuit.subtitle,
         duration: circuit.duration,
@@ -887,21 +930,12 @@ export function CircuitSummaryModal({
       };
       console.log("revue du nom de l'image :", circuitPayload.image);  
       let circuitId: number;
-      if (editingCircuitId !== null) {
-        const circuitRes = await CircuitApi.putCircuit(editingCircuitId, circuitPayload);
-        if (circuitRes.status !== "ok") {
-          setSaveError("La modification du circuit a échoué. Vérifiez les informations principales et réessayez.");
-          return;
-        }
-        circuitId = editingCircuitId;
-      } else {
         const circuitRes = await CircuitApi.postCircuit(circuitPayload);
         if (circuitRes.status !== "ok") {
           setSaveError("La création du circuit a échoué. Vérifiez les informations principales et réessayez.");
           return;
         }
         circuitId = circuitRes.message;
-      }
 
       // 3. Create or replace all related groups for this circuit
       const equipmentPayload = {
@@ -926,15 +960,7 @@ export function CircuitSummaryModal({
         circuit_id: circuitId,
       };
 
-      const detailPromises: Promise<{ status: string; message: unknown }>[] =
-        editingCircuitId !== null
-          ? [
-              CircuitApi.putEquipmentGroup(circuitId, equipmentPayload),
-              CircuitApi.putIncludedGroup(circuitId, includedPayload),
-              CircuitApi.putAdrenalineGroup(circuitId, adrenalinePayload),
-              CircuitApi.putItineraryGroup(circuitId, itineraryPayload),
-            ]
-          : [
+      const detailPromises: Promise<{ status: string; message: unknown }>[] = [
               ...(details.equipment.length > 0
                 ? [CircuitApi.postEquipment(equipmentPayload)]
                 : []),

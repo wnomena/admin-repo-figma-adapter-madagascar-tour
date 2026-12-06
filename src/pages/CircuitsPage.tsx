@@ -87,7 +87,7 @@ export function CircuitsPage({
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-4">
                       <img
-                        src={circuit.image}
+                        src={`${import.meta.env.VITE_IMAGES_BACKEND_URL}/get/image/${circuit.image}`}
                         alt=""
                         className="h-14 w-20 rounded-lg object-cover"
                       />
@@ -135,7 +135,7 @@ export function CircuitsPage({
             <article key={circuit.id} className="p-5">
               <div className="flex gap-4">
                 <img
-                  src={circuit.image}
+                  src={`${import.meta.env.VITE_IMAGES_BACKEND_URL}/get/image/${circuit.image}`}
                   alt=""
                   className="h-20 w-24 shrink-0 rounded-xl object-cover"
                 />
