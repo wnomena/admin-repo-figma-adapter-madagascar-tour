@@ -123,7 +123,6 @@ export function CircuitModal({
               <input
                 required
                 type="url"
-                value={form.image}
                 onChange={(e) => update("image", e.target.value)}
                 className="admin-input"
                 placeholder="https://…"
@@ -917,7 +916,6 @@ export function CircuitSummaryModal({
       }
 
       // 2. Envoi des données principales du circuit
-      console.log("revue du nom de l'image :", filename_will);
       const circuitPayload = {  
         id : editingCircuitId ? editingCircuitId : undefined,
         title: circuit.title,
@@ -928,7 +926,6 @@ export function CircuitSummaryModal({
         image: filename_will,
         description: circuit.description,
       };
-      console.log("revue du nom de l'image :", circuitPayload.image);  
       let circuitId: number;
         const circuitRes = await CircuitApi.postCircuit(circuitPayload);
         if (circuitRes.status !== "ok") {

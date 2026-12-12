@@ -28,7 +28,6 @@ export default function App() {
   // --- Vérification initiale de session ---
   useEffect(() => {
     const checkSession = async () => {
-      console.log(import.meta.env.VITE_GOOGLE_CLIENT_ID);
       // Si le user est déjà dans le state, on affiche directement AdminApp
       if (user) {
         setIsCheckingSession(false);
@@ -36,11 +35,8 @@ export default function App() {
       }
 
       try {
-        console.log("Vérification de la session en cours...");
         const response = await CircuitApi.GetCurrentUser();
-        console.log("Réponse de l'API GetCurrentUser :", response);
         if (response.status === "ok" && response.message) {
-          console.log("Utilisateur actuel récupéré :", response.message);
           setUser(response.message as GoogleUser);
         }
       } catch (error) {

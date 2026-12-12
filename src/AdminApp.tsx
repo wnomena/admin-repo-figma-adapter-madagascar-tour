@@ -87,14 +87,10 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
     let active = true;
     Promise.all([CircuitApi.getCircuits(), ContactApi.getMessages()])
       .then(([response, messagesResponse]) => {
-
         if (!active) return;
-
-
         if (response.status !== "ok") {
           throw new Error("Le backend n’a pas pu retourner les circuits.");
         }
-        console.log("Réponse de l'API getCircuits :", response);
         const catalog = response.message.map((backendCircuit) => ({
           circuit: mapBackendCircuit(backendCircuit),
           details: relatedDetails(backendCircuit),
@@ -120,7 +116,6 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
           ),
         );
       if( messagesResponse.status === "ok") {
-        console.log("Réponse de l'API getMessages :", messagesResponse);
         setMessages(messagesResponse.message);
       }
     })
@@ -365,8 +360,6 @@ export function AdminApp({ user, onLogout }: { user: GoogleUser; onLogout: () =>
               }}
               onCreate={(circuit, details) => {
                 /*Il faut faire l'intégration de l'api d'ajout vers le bacend ici */
-                console.log("Circuit créé :", circuit);
-                console.log("Détails associés :", details);
                 setCircuits((current) =>
                   detailedCircuit
                     ? current.map((item) => (item.id === circuit.id ? circuit : item))

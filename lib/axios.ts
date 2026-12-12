@@ -24,7 +24,7 @@ function backendUrl(baseUrl: string | undefined, endpoint: string): string {
   while (normalizedBaseUrl.endsWith("/")) {
     normalizedBaseUrl = normalizedBaseUrl.slice(0, -1);
   }
-  return `${normalizedBaseUrl}/${endpoint}`;
+  return `${normalizedBaseUrl}/${endpoint.replace(/^\/+/, "")}`;
 }
 
   type ResponseT<T> = {
@@ -43,7 +43,6 @@ type ContentBatchData<T extends AdrenalineData | IncludedData> = Omit<T, "id" | 
 export class SetImageApi {
   static async setImage(data: FormData): Promise<ResponseT<string>> {
     const response = await axios.post<ResponseT<string>>(`${API_IMAGE_URL}/file`, data)
-    console.log("Réponse de l'API SetImage :", response);
     return response.data;
   }
 }
@@ -65,14 +64,15 @@ export class CircuitApi {
     if(baseUrl === undefined) {
       baseUrl = API_BASE_URL;
     }
-    const response = await axios.get<T>(backendUrl(baseUrl, endpoint));
+    const response = await axios.get<T>(backendUrl(baseUrl, endpoint), {
+      withCredentials: baseUrl === API_BASE_URL,
+    });
     return response.data;
   }
 
   public static async GetCurrentUser() : Promise<{ status: string; message: GoogleUser | string; }> {
     const data = await this.get<Promise<{ status: string; message: GoogleUser | string; }>>("me", API_BASE_URL)
       return new Promise<{ status: string; message: GoogleUser | string; }>((resolve, error) => {
-        console.log("Réponse de l'API GetCurrentUser :", data);
         if (data.status === "ok" && data.message) {
           resolve({ status: 'ok', message: data.message });
         } else {
@@ -134,7 +134,6 @@ export class CircuitApi {
   }
 
   static postEquipment(data: EquipementBatchData): Promise<ResponseT<EquipementData[]>> {
-    console.log("Données envoyées à l'API pour l'équipement :", data);
     return this.post("equipment", data) as Promise<ResponseT<EquipementData[]>>;
   }
 

@@ -47,7 +47,6 @@ export function LoginPage({ onLogin }: { onLogin: (user: GoogleUser) => void }) 
                   email: payload["email"] ?? "",
                   picture: payload["picture"] ?? "",
                 };
-                console.log(user)
                 LoginApi.loginWithGoogle(user).then((response  => {
                   if (response.status == "ok") {
                     onLogin(user);
